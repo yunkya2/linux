@@ -8,6 +8,8 @@
 #             files into a single directory.
 #
 
+ifndef CONFIG_X68K
+
 # 68328, 68EZ328, 68VZ328
 
 obj-y			+= entry.o ints.o timers.o m68328.o
@@ -18,3 +20,13 @@ obj-$(CONFIG_UCSIMM)	+= ucsimm.o
 obj-$(CONFIG_UCDIMM)	+= ucsimm.o
 
 obj-y			+= head.o
+
+else
+
+# X68000
+
+obj-y			+= entry.o x68k_ints.o timers.o
+obj-y			+= head.o
+obj-y			+= x68000.o
+
+endif
