@@ -324,6 +324,14 @@ config MOD5272
 	help
 	  Support for the Netburner MOD-5272 board.
 
+config X68K
+        bool "Sharp X68000 support"
+        depends on !MMU
+        select M68000
+        select GENERIC_CALIBRATE_DELAY
+        help
+          Enable support for the Sharp X68000.
+
 if !MMU || COLDFIRE
 
 comment "Machine Options"
