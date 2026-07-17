@@ -37,6 +37,7 @@
 .globl inthandler5
 .globl inthandler6
 .globl inthandler7
+.globl inthandler_x68k
 
 badsys:
 	movel	#-ENOSYS,%sp@(PT_OFF_D0)
@@ -212,6 +213,14 @@ inthandler:
 	movel	%sp,%sp@-
 	movel	%d0,%sp@- 		/*  put vector # on stack*/
 	jbsr	process_int		/*  process the IRQ*/
+3:     	addql	#8,%sp			/*  pop parameters off stack*/
+	bra	ret_from_exception
+
+inthandler_x68k:
+	SAVE_ALL_INT
+	movel	%sp,%sp@-
+	pea	%pc@(1f)		/*  put current PC to get vector #*/
+1:	jbsr	process_int		/*  process the IRQ*/
 3:     	addql	#8,%sp			/*  pop parameters off stack*/
 	bra	ret_from_exception
 
