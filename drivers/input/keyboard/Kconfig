@@ -100,6 +100,16 @@ config KEYBOARD_ATARI
 	  To compile this driver as a module, choose M here: the
 	  module will be called atakbd.
 
+config KEYBOARD_X68K
+	tristate "Sharp X68000 keyboard"
+	depends on X68K
+	help
+	  Say Y here if you are running Linux on a Sharp X68000 and have a
+	  keyboard attached.
+
+	  To compile this driver as a module, choose M here: the
+	  module will be called x68kbd.
+
 config KEYBOARD_ATKBD
 	tristate "AT keyboard"
 	default y
