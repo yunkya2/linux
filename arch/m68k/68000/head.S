@@ -191,7 +191,11 @@ _copy_initmem:
  *****************************************************************************/
 	movel	#CONFIG_VECTORBASE,_ramvec	/* set vector base location */
 	movel	#CONFIG_RAMBASE,_rambase	/* set the base of RAM */
+#ifdef CONFIG_X68K
+	movel	0xed0008, _ramend		/* get SRAM setting */
+#else
 	movel	#RAMEND, _ramend		/* set end ram addr */
+#endif
 	lea	__bss_stop,%a1
 	movel	%a1,_ramstart
 
