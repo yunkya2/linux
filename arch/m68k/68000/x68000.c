@@ -72,7 +72,14 @@ static void __init x68000_early_console_init(void)
 
 static irqreturn_t x68000_timer_interrupt(int irq, void *dev_id)
 {
-    legacy_timer_tick(1);
+    static int count = 0;
+
+    if (++count < CONFIG_X68K_LEGACY_TICK_DIVISOR) {
+        return IRQ_HANDLED;
+    }
+    count = 0;
+
+    legacy_timer_tick(CONFIG_X68K_LEGACY_TICK_DIVISOR);
     return IRQ_HANDLED;
 }
 
