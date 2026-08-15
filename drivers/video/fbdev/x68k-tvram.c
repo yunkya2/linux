@@ -22,6 +22,9 @@
 #define X68K_TVRAM_WIDTH	768
 #define X68K_TVRAM_HEIGHT	512
 
+#define X68K_TPALET_BASE	0x00e82200
+#define X68K_TPALET_COLORS	16
+
 #define X68K_CRTC_R21		0x00e8002a
 #define X68K_CRTC_R22		0x00e8002c
 #define X68K_CRTC_ACTION	0x00e80481
@@ -78,6 +81,32 @@ static inline void x68k_tvram_put_pixel(unsigned int x, unsigned int y,
 			value &= ~mask;
 		__raw_writew(value, p);
 	}
+}
+
+static int x68k_tvram_setcolreg(unsigned int regno, unsigned int red,
+				unsigned int green, unsigned int blue,
+				unsigned int transp, struct fb_info *info)
+{
+	u16 color;
+
+	if (regno >= X68K_TPALET_COLORS)
+		return -EINVAL;
+
+	/*
+	 * The text palette contains 16-bit GGGGGRRRRRBBBBBI entries.  fbdev
+	 * supplies 16-bit color components, so retain the most significant
+	 * five bits of each component.  The shared I bit is the next color
+	 * component bit; this exactly represents fbdev's standard VGA16
+	 * component values (0x0000, 0x5555, 0xaaaa and 0xffff).
+	 */
+	color = (green & 0xf800) |
+		((red & 0xf800) >> 5) |
+		((blue & 0xf800) >> 10) |
+		(((red | green | blue) & 0x0400) >> 10);
+	__raw_writew(color,
+		     (void __iomem *)(X68K_TPALET_BASE + regno * sizeof(u16)));
+
+	return 0;
 }
 
 static void x68k_tvram_wait_hsync(void)
@@ -350,6 +379,55 @@ static void x68k_tvram_imageblit(struct fb_info *info,
 				x68k_tvram_put_pixel(image->dx + x,
 						     image->dy + y, color);
 			}
+	} else if (image->depth == 8) {
+		/* fb_logo expands VGA16 pixels to one color index per byte. */
+		if (!(image->dx & 7)) {
+			unsigned int full_bytes = width >> 3;
+			unsigned int tail = width & 7;
+			unsigned int plane, byte, bit;
+
+			for (y = 0; y < height; y++) {
+				const u8 *src = image->data + y * image->width;
+
+				for (plane = 0; plane < X68K_TVRAM_PLANES;
+				     plane++) {
+					void __iomem *dst;
+
+					dst = x68k_tvram_byte(plane, image->dx,
+							       image->dy + y);
+					for (byte = 0; byte < full_bytes; byte++) {
+						u8 value = 0;
+
+						for (bit = 0; bit < 8; bit++)
+							if (src[byte * 8 + bit] &
+							    BIT(plane))
+								value |= BIT(7 - bit);
+						__raw_writeb(value, dst + byte);
+					}
+					if (tail) {
+						u8 value = 0;
+						u8 mask = 0xff << (8 - tail);
+						u8 old;
+
+						for (bit = 0; bit < tail; bit++)
+							if (src[full_bytes * 8 + bit] &
+							    BIT(plane))
+								value |= BIT(7 - bit);
+						old = __raw_readb(dst + full_bytes);
+						__raw_writeb((old & ~mask) |
+							     (value & mask),
+							     dst + full_bytes);
+					}
+				}
+			}
+			return;
+		}
+
+		for (y = 0; y < height; y++)
+			for (x = 0; x < width; x++)
+				x68k_tvram_put_pixel(image->dx + x,
+						     image->dy + y,
+						     image->data[y * image->width + x]);
 	} else if (image->depth == 4) {
 		unsigned int pitch = DIV_ROUND_UP(image->width, 2);
 
@@ -381,6 +459,7 @@ static const struct fb_ops x68k_tvram_ops = {
 	.owner		= THIS_MODULE,
 	.fb_read	= x68k_tvram_read,
 	.fb_write	= x68k_tvram_write,
+	.fb_setcolreg	= x68k_tvram_setcolreg,
 	.fb_fillrect	= x68k_tvram_fillrect,
 	.fb_copyarea	= x68k_tvram_copyarea,
 	.fb_imageblit	= x68k_tvram_imageblit,
@@ -410,6 +489,10 @@ static int __init x68k_tvram_init(void)
 	info->var.xres_virtual = X68K_TVRAM_WIDTH;
 	info->var.yres_virtual = X68K_TVRAM_HEIGHT;
 	info->var.bits_per_pixel = 4;
+	/* fb_get_color_depth() uses these fields, also for logo selection. */
+	info->var.red.length = 4;
+	info->var.green.length = 4;
+	info->var.blue.length = 4;
 	info->var.activate = FB_ACTIVATE_NOW;
 	info->var.height = -1;
 	info->var.width = -1;
@@ -417,7 +500,7 @@ static int __init x68k_tvram_init(void)
 	info->flags = FBINFO_HWACCEL_COPYAREA | FBINFO_HWACCEL_FILLRECT |
 		      FBINFO_HWACCEL_IMAGEBLIT | FBINFO_READS_FAST;
 
-	ret = fb_alloc_cmap(&info->cmap, 16, 0);
+	ret = fb_alloc_cmap(&info->cmap, X68K_TPALET_COLORS, 0);
 	if (ret)
 		goto err_release;
 

@@ -1783,8 +1783,8 @@ config FB_X68K_TVRAM
 	  Use the four bitplane text VRAM of the Sharp X68000 as a 768x512,
 	  16-colour framebuffer.  The driver supplies the drawing operations
 	  needed by fbcon. Display timing and layer selection must already have
-	  been configured by the boot loader. The text palette programmed by
-	  the boot loader is preserved as well.
+	  been configured by the boot loader. The driver programs the text
+	  palette through the framebuffer colormap interface.
 
 	  Select this for a kernel console which leaves graphic VRAM available
 	  to other software.  It is not a packed-pixel framebuffer and direct
