@@ -40,6 +40,14 @@ static inline void __iomem *x68k_tvram_word(unsigned int plane,
 		(x >> 4) * sizeof(u16));
 }
 
+static inline void __iomem *x68k_tvram_byte(unsigned int plane,
+					    unsigned int x, unsigned int y)
+{
+	return (void __iomem *)(X68K_TVRAM_BASE +
+		plane * X68K_TVRAM_PLANE_SIZE + y * X68K_TVRAM_STRIDE +
+		(x >> 3));
+}
+
 static inline unsigned int x68k_tvram_get_pixel(unsigned int x,
 						 unsigned int y)
 {
@@ -149,8 +157,39 @@ static void x68k_tvram_fillrect(struct fb_info *info,
 				const struct fb_fillrect *rect)
 {
 	unsigned int x, y;
-	unsigned int x2 = min(rect->dx + rect->width, info->var.xres);
-	unsigned int y2 = min(rect->dy + rect->height, info->var.yres);
+	unsigned int x2, y2, width;
+
+	if (rect->dx >= info->var.xres || rect->dy >= info->var.yres)
+		return;
+
+	x2 = rect->dx + min(rect->width, info->var.xres - rect->dx);
+	y2 = rect->dy + min(rect->height, info->var.yres - rect->dy);
+	width = x2 - rect->dx;
+
+	/* Console clears are normally aligned to the 8-pixel font width. */
+	if (!((rect->dx | width) & 7)) {
+		unsigned int bytes = width >> 3;
+		unsigned int plane;
+
+		for (y = rect->dy; y < y2; y++)
+			for (plane = 0; plane < X68K_TVRAM_PLANES; plane++) {
+				void __iomem *dst;
+				u8 value = rect->color & BIT(plane) ? 0xff : 0;
+
+				dst = x68k_tvram_byte(plane, rect->dx, y);
+				if (rect->rop == ROP_XOR) {
+					if (!value)
+						continue;
+					for (x = 0; x < bytes; x++)
+						__raw_writeb(~__raw_readb(dst + x),
+							     dst + x);
+				} else {
+					for (x = 0; x < bytes; x++)
+						__raw_writeb(value, dst + x);
+				}
+			}
+		return;
+	}
 
 	for (y = rect->dy; y < y2; y++)
 		for (x = rect->dx; x < x2; x++) {
@@ -257,6 +296,49 @@ static void x68k_tvram_imageblit(struct fb_info *info,
 
 	if (image->depth == 1) {
 		unsigned int pitch = DIV_ROUND_UP(image->width, 8);
+		unsigned int full_bytes = width >> 3;
+		unsigned int tail = width & 7;
+
+		/*
+		 * fbcon normally supplies 8-pixel-aligned glyph runs.  Convert
+		 * each source bitmap byte to one byte in each TVRAM plane instead
+		 * of updating all four planes one pixel at a time.
+		 */
+		if (!(image->dx & 7)) {
+			unsigned int plane;
+
+			for (y = 0; y < height; y++) {
+				const u8 *src = image->data + y * pitch;
+
+				for (plane = 0; plane < X68K_TVRAM_PLANES;
+				     plane++) {
+					void __iomem *dst;
+					bool fg = image->fg_color & BIT(plane);
+					bool bg = image->bg_color & BIT(plane);
+
+					dst = x68k_tvram_byte(plane, image->dx,
+							       image->dy + y);
+					for (x = 0; x < full_bytes; x++) {
+						u8 bits = src[x];
+						u8 value = (fg ? bits : 0) |
+							   (bg ? ~bits : 0);
+
+						__raw_writeb(value, dst + x);
+					}
+					if (tail) {
+						u8 bits = src[full_bytes];
+						u8 value = (fg ? bits : 0) |
+							   (bg ? ~bits : 0);
+						u8 mask = 0xff << (8 - tail);
+						u8 old = __raw_readb(dst + full_bytes);
+
+						value = (old & ~mask) | (value & mask);
+						__raw_writeb(value, dst + full_bytes);
+					}
+				}
+			}
+			return;
+		}
 
 		for (y = 0; y < height; y++)
 			for (x = 0; x < width; x++) {
