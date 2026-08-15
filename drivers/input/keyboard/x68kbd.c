@@ -71,6 +71,9 @@ static irqreturn_t x68kbd_interrupt(int irq, void *dev_id)
 
 	do {
 		raw = readb((void __iomem *)X68K_KBD_DATA_PORT);
+		if (raw == 0) {
+			break;	/* Workaround for px68k */
+		}
 		scancode = raw & 0x7f;
 		keycode = x68kbd_keycode[scancode];
 
