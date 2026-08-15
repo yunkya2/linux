@@ -93,6 +93,7 @@ void __init x68000_sched_init(void)
 
 /* simplefb */
 
+#if IS_ENABLED(CONFIG_FB_SIMPLE) && !IS_ENABLED(CONFIG_FB_X68K_TVRAM)
 static int __init x68k_simplefb_init(void)
 {
     static const struct simplefb_platform_data mode = {
@@ -119,6 +120,7 @@ static int __init x68k_simplefb_init(void)
 }
 
 arch_initcall(x68k_simplefb_init);
+#endif
 
 /* platform specific initialization */
 

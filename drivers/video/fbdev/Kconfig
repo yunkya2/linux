@@ -1776,6 +1776,20 @@ config FB_SIMPLE
 	  Configuration re: surface address, size, and format must be provided
 	  through device tree, or plain old platform data.
 
+config FB_X68K_TVRAM
+	bool "X68000 text VRAM framebuffer"
+	depends on FB && X68K
+	help
+	  Use the four bitplane text VRAM of the Sharp X68000 as a 768x512,
+	  16-colour framebuffer.  The driver supplies the drawing operations
+	  needed by fbcon. Display timing and layer selection must already have
+	  been configured by the boot loader. The text palette programmed by
+	  the boot loader is preserved as well.
+
+	  Select this for a kernel console which leaves graphic VRAM available
+	  to other software.  It is not a packed-pixel framebuffer and direct
+	  userspace framebuffer access is intentionally not provided.
+
 config FB_SSD1307
 	tristate "Solomon SSD1307 framebuffer support"
 	depends on FB && I2C
