@@ -22,6 +22,16 @@
 #define X68K_TVRAM_WIDTH	768
 #define X68K_TVRAM_HEIGHT	512
 
+#define X68K_CRTC_R21		0x00e8002a
+#define X68K_CRTC_R22		0x00e8002c
+#define X68K_CRTC_ACTION	0x00e80481
+#define X68K_MFP_GPIP		0x00e88001
+
+#define X68K_R21_COPY_PLANES	0x000f
+#define X68K_ACTION_RASTER_COPY	BIT(3)
+#define X68K_GPIP_HSYNC		BIT(7)
+#define X68K_RASTER_BLOCK_LINES	4
+
 static inline void __iomem *x68k_tvram_word(unsigned int plane,
 					    unsigned int x, unsigned int y)
 {
@@ -62,6 +72,79 @@ static inline void x68k_tvram_put_pixel(unsigned int x, unsigned int y,
 	}
 }
 
+static void x68k_tvram_wait_hsync(void)
+{
+	void __iomem *gpip = (void __iomem *)X68K_MFP_GPIP;
+
+	/* A raster copy is performed in the horizontal front porch. */
+	while (__raw_readb(gpip) & X68K_GPIP_HSYNC)
+		cpu_relax();
+	while (!(__raw_readb(gpip) & X68K_GPIP_HSYNC))
+		cpu_relax();
+}
+
+static void x68k_tvram_copy_raster_block(unsigned int src,
+					 unsigned int dst, u8 action)
+{
+	void __iomem *action_reg = (void __iomem *)X68K_CRTC_ACTION;
+
+	__raw_writew((src << 8) | dst, (void __iomem *)X68K_CRTC_R22);
+	__raw_writeb(action | X68K_ACTION_RASTER_COPY, action_reg);
+	x68k_tvram_wait_hsync();
+	__raw_writeb(action & ~X68K_ACTION_RASTER_COPY, action_reg);
+}
+
+static bool x68k_tvram_hw_copyarea(struct fb_info *info,
+				   const struct fb_copyarea *area,
+				   unsigned int width, unsigned int height)
+{
+	void __iomem *r21_reg = (void __iomem *)X68K_CRTC_R21;
+	void __iomem *action_reg = (void __iomem *)X68K_CRTC_ACTION;
+	unsigned int src, dst, blocks, i;
+	u16 r21;
+	u8 action;
+
+	/*
+	 * The CRTC copies one 512-byte raster block (four 1024-pixel
+	 * scanlines) at a time.  fbcon's SCROLL_MOVE compares the backing
+	 * text rows and submits only the changed horizontal runs, even though
+	 * the logical operation is a full-row vertical move.  Expanding those
+	 * runs to a full raster block is safe: skipped runs are precisely the
+	 * ones whose source and destination character cells are identical.
+	 * Horizontal moves still use the software path.
+	 */
+	if (area->sy == area->dy ||
+	    !((area->sx == 0 && area->dx == 0 && width == info->var.xres) ||
+	      (area->sx == area->dx && height == 16)) ||
+	    ((area->sy | area->dy | height) &
+	     (X68K_RASTER_BLOCK_LINES - 1)))
+		return false;
+
+	src = area->sy / X68K_RASTER_BLOCK_LINES;
+	dst = area->dy / X68K_RASTER_BLOCK_LINES;
+	blocks = height / X68K_RASTER_BLOCK_LINES;
+	if (!blocks)
+		return false;
+
+	r21 = __raw_readw(r21_reg);
+	action = __raw_readb(action_reg) & ~X68K_ACTION_RASTER_COPY;
+	__raw_writew(r21 | X68K_R21_COPY_PLANES, r21_reg);
+	__raw_writeb(action, action_reg);
+
+	if (dst > src) {
+		for (i = blocks; i-- > 0;)
+			x68k_tvram_copy_raster_block(src + i, dst + i,
+						 action);
+	} else {
+		for (i = 0; i < blocks; i++)
+			x68k_tvram_copy_raster_block(src + i, dst + i,
+						 action);
+	}
+
+	__raw_writew(r21, r21_reg);
+	return true;
+}
+
 static void x68k_tvram_fillrect(struct fb_info *info,
 				const struct fb_fillrect *rect)
 {
@@ -95,6 +178,8 @@ static void x68k_tvram_copyarea(struct fb_info *info,
 	height = min_t(unsigned int, area->height,
 		       min(info->var.yres - area->sy, info->var.yres - area->dy));
 	if (!width || !height)
+		return;
+	if (x68k_tvram_hw_copyarea(info, area, width, height))
 		return;
 
 	/* fbcon scrolling normally arrives here as a word-aligned copy. */
