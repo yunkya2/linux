@@ -76,6 +76,9 @@ KBUILD_LDFLAGS := -m m68kelf
 ifdef CONFIG_SUN3
 LDFLAGS_vmlinux = -N
 endif
+ifdef CONFIG_X68K
+LDFLAGS_vmlinux = -q
+endif
 
 CHECKFLAGS += -D__mc68000__
 
