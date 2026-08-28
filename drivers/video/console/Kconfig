@@ -34,6 +34,15 @@ config SGI_NEWPORT_CONSOLE
 config DUMMY_CONSOLE
 	def_bool VT || VGA_CONSOLE || FRAMEBUFFER_CONSOLE
 
+config X68K_IOCS_CONSOLE
+	bool "X68000 IOCS text console"
+	depends on X68K && VT
+	default y
+	help
+	  Use the X68000 IOCS text routines for the virtual console.  Text is
+	  sent a character at a time, leaving Linux independent of a bitmap
+	  framebuffer console.
+
 config DUMMY_CONSOLE_COLUMNS
 	int "Initial number of console screen columns"
 	depends on DUMMY_CONSOLE && !(ARCH_FOOTBRIDGE && VGA_CONSOLE)
@@ -135,4 +144,3 @@ config STI_CONSOLE
 	  The alternative is to use your primary serial port as a console.
 
 endmenu
-

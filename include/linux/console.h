@@ -124,6 +124,7 @@ extern const struct consw *conswitchp;
 extern const struct consw dummy_con;	/* dummy console buffer */
 extern const struct consw vga_con;	/* VGA text console */
 extern const struct consw newport_con;	/* SGI Newport console  */
+extern const struct consw x68k_iocs_con;	/* X68000 IOCS text console */
 
 struct screen_info;
 #ifdef CONFIG_VGA_CONSOLE
