@@ -30,7 +30,29 @@
 
 void __init x68000_sched_init(void);
 
-/* early serial console */
+/* early IOCS console */
+
+#ifdef CONFIG_X68K_EARLY_CONSOLE
+#define X68K_IOCS_ROM_TABLE	0x000400
+#define X68K_IOCS_ROM_VECTOR(n)	(X68K_IOCS_ROM_TABLE + \
+				 (n) * sizeof(unsigned long))
+#define X68K_IOCS_B_PUTC	0x20
+
+static void x68k_iocs_call(unsigned int call, unsigned long arg1,
+			   unsigned long arg2)
+{
+	register unsigned long d0 __asm__("d0");
+	register unsigned long d1 __asm__("d1") = arg1;
+	register unsigned long d2 __asm__("d2") = arg2;
+	register void *entry __asm__("a3");
+
+	entry = *(void **)X68K_IOCS_ROM_VECTOR(call);
+	__asm__ __volatile__(
+		"jsr (%3)"
+		: "=d" (d0), "+d" (d1), "+d" (d2), "+a" (entry)
+		:
+		: "d3", "d4", "a0", "a1", "a2", "cc", "memory");
+}
 
 static void x68000_cons_write(struct console *co, const char *str, unsigned int count)
 {
@@ -45,6 +67,7 @@ static void x68000_cons_write(struct console *co, const char *str, unsigned int 
             }
 
             *(volatile unsigned short *)0xe98006 = '\r';
+        	x68k_iocs_call(X68K_IOCS_B_PUTC, '\r', 0);
         }
 
         while ((*(volatile unsigned short *)0xe98004 & 0x4) == 0)
@@ -53,6 +76,7 @@ static void x68000_cons_write(struct console *co, const char *str, unsigned int 
         }
 
         *(volatile unsigned short *)0xe98006 = str[i];
+      	x68k_iocs_call(X68K_IOCS_B_PUTC, str[i], 0);
     }
 }
 
@@ -67,6 +91,7 @@ static void __init x68000_early_console_init(void)
 {
     register_console(&x68000_early_console);
 }
+#endif
 
 /* scheduler */
 
@@ -126,9 +151,15 @@ arch_initcall(x68k_simplefb_init);
 
 void __init config_BSP(char *command_line, int len)
 {
+#ifdef CONFIG_X68K_EARLY_CONSOLE
     x68000_early_console_init();
+#endif
 
-    strscpy(command_line, "init=/bin/sh keep_bootcon", len);
+#ifdef CONFIG_X68K_IOCS_CONSOLE
+    conswitchp = &x68k_iocs_con;
+#endif
+
+    strscpy(command_line, "init=/bin/sh", len);
 
     mach_sched_init = x68000_sched_init;
 }

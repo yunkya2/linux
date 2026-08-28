@@ -190,6 +190,16 @@ config X68K
 	help
 	  Enable support for the Sharp X68000.
 
+config X68K_EARLY_CONSOLE
+	bool "X68000 early console"
+	depends on X68K
+	help
+	  Enable early boot console output on the Sharp X68000.  The output is
+	  written to both the serial port and the IOCS text console.
+
+	  You should normally say N here, unless you need to debug an early boot
+	  failure.
+
 config X68K_LEGACY_TICK_DIVISOR
 	int "X68000 legacy timer tick divisor"
 	depends on X68K
