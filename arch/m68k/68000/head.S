@@ -75,6 +75,12 @@ _start:
 	movel	#0x00011f07, 0xfffff114		/* CS A1 Mask */
 #endif /* CONFIG_PILOT */
 
+#ifdef CONFIG_X68K
+	subal	%a1, %a1
+	moveq	#0xffffff81, %d0
+	trap	#15				/* IOCS _B_SUPER */
+#endif /* CONFIG_X68K */
+
 	movew	#0x2700, %sr			/* disable all interrupts */
 
 /*****************************************************************************
