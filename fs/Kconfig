@@ -292,6 +292,8 @@ source "fs/efivarfs/Kconfig"
 
 endmenu
 
+source "fs/humanfs/Kconfig"
+
 menuconfig MISC_FILESYSTEMS
 	bool "Miscellaneous filesystems"
 	default y

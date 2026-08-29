@@ -2,6 +2,7 @@
 CONFIG_LOG_BUF_SHIFT=12
 CONFIG_BLK_DEV_INITRD=y
 CONFIG_INITRAMFS_SOURCE="../../buildroot/output/images/rootfs.cpio"
+CONFIG_HUMANFS=y
 # CONFIG_RD_GZIP is not set
 # CONFIG_RD_BZIP2 is not set
 # CONFIG_RD_LZMA is not set

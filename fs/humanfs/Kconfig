@@ -1,0 +1,7 @@
+config HUMANFS
+	bool "Human68k filesystem access"
+	depends on X68K
+	help
+	  Expose filesystems managed by the resident Human68k DOS through a
+	  virtual filesystem.  Mounting humanfs shows available drives as c,
+	  d, and so on at the filesystem root.
