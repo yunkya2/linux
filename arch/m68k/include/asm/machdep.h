@@ -40,5 +40,8 @@ static inline void timer_heartbeat(void)
 #endif
 
 extern void config_BSP(char *command, int len);
+#ifdef CONFIG_X68K
+extern unsigned long x68000_memory_end(const char *command_line);
+#endif
 
 #endif /* _M68K_MACHDEP_H */

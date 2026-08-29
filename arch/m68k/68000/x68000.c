@@ -31,6 +31,47 @@
 void __init x68000_sched_init(void);
 extern const char *x68000_boot_command_line;
 
+unsigned long __init x68000_memory_end(const char *command_line)
+{
+    const char *p = command_line;
+    unsigned long memory_end = _ramend;
+
+    while (*p) {
+        const char *end;
+        unsigned long value;
+
+        while (*p == ' ')
+            p++;
+        if (!*p)
+            break;
+
+        end = p;
+        while (*end && *end != ' ')
+            end++;
+
+        if (end - p > 4 && !strncmp(p, "mem=", 4)) {
+            char *value_end;
+
+            value = memparse(p + 4, &value_end);
+            if (value_end == end && value > _ramstart)
+                memory_end = value;
+            else
+                pr_warn("Ignoring invalid X68000 memory limit: %.*s\n",
+                        (int)(end - p), p);
+        }
+        p = end;
+    }
+
+    return memory_end;
+}
+
+static int __init x68000_mem_setup(char *arg)
+{
+    /* Parsed by x68000_memory_end() before memblock initialization. */
+    return 1;
+}
+__setup("mem=", x68000_mem_setup);
+
 /* early IOCS console */
 
 #ifdef CONFIG_X68K_EARLY_CONSOLE
