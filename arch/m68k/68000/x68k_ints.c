@@ -14,6 +14,8 @@
 #include <linux/interrupt.h>
 #include <linux/irq.h>
 #include <linux/cpu.h>
+#include <linux/notifier.h>
+#include <linux/panic_notifier.h>
 #include <asm/traps.h>
 #include <asm/io.h>
 #include <asm/machdep.h>
@@ -148,3 +150,25 @@ void __init init_IRQ(void)
 
 	/* SPC interrupt (IRQ 44 / vector $6c) */
 }
+
+static int x68k_panic_exit(struct notifier_block *nb, unsigned long event,
+			   void *data)
+{
+	memcpy(_ramvec, oldvec, sizeof(oldvec));
+
+	/* Human68k DOS _EXIT. */
+	__asm__ __volatile__ (".word 0xff00" : : : "memory");
+
+	return NOTIFY_DONE;
+}
+
+static struct notifier_block x68k_panic_notifier = {
+	.notifier_call = x68k_panic_exit,
+};
+
+static int __init x68k_panic_init(void)
+{
+	return atomic_notifier_chain_register(&panic_notifier_list,
+					      &x68k_panic_notifier);
+}
+arch_initcall(x68k_panic_init);
