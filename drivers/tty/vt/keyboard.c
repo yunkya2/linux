@@ -1694,10 +1694,53 @@ static struct input_handler kbd_handler = {
 	.id_table	= kbd_ids,
 };
 
+#ifdef CONFIG_X68K
+struct x68k_jis_key {
+	u8 keycode;
+	u8 plain;
+	u8 shift;
+};
+
+static const struct x68k_jis_key x68k_jis_keys[] __initconst = {
+	{ KEY_2,          '2', '"'  },
+	{ KEY_6,          '6', '&'  },
+	{ KEY_7,          '7', '\'' },
+	{ KEY_8,          '8', '('  },
+	{ KEY_9,          '9', ')'  },
+	{ KEY_0,          '0', '~'  },
+	{ KEY_MINUS,      '-', '='  },
+	{ KEY_EQUAL,      '^', '~'  },
+	{ KEY_LEFTBRACE,  '@', '`'  },
+	{ KEY_RIGHTBRACE, '[', '{'  },
+	{ KEY_SEMICOLON,  ';', '+'  },
+	{ KEY_APOSTROPHE, ':', '*'  },
+	{ KEY_BACKSLASH,  ']', '}'  },
+	{ KEY_RO,          '\\', '_'  },
+	{ KEY_YEN,         '\\', '|'  },
+};
+
+static void __init kbd_use_x68k_jis_keymap(void)
+{
+	unsigned int i;
+
+	for (i = 0; i < ARRAY_SIZE(x68k_jis_keys); i++) {
+		const struct x68k_jis_key *key = &x68k_jis_keys[i];
+
+		key_maps[0][key->keycode] = U(K(KT_LATIN, key->plain));
+		key_maps[1][key->keycode] = U(K(KT_LATIN, key->shift));
+		key_maps[8][key->keycode] = U(K(KT_META, key->plain));
+	}
+}
+#else
+static inline void kbd_use_x68k_jis_keymap(void) { }
+#endif
+
 int __init kbd_init(void)
 {
 	int i;
 	int error;
+
+	kbd_use_x68k_jis_keymap();
 
 	for (i = 0; i < MAX_NR_CONSOLES; i++) {
 		kbd_table[i].ledflagstate = kbd_defleds();

@@ -25,7 +25,7 @@ static unsigned short x68kbd_keycode[0x80] = {
 	0, 		KEY_ESC,	KEY_1,		KEY_2,		/* 0x00 */
 	KEY_3,		KEY_4,		KEY_5,		KEY_6,
 	KEY_7,		KEY_8,		KEY_9,		KEY_0,
-	KEY_MINUS,	KEY_EQUAL,	KEY_BACKSLASH,	KEY_BACKSPACE,
+	KEY_MINUS,	KEY_EQUAL,	KEY_YEN,	KEY_BACKSPACE,
 
 	KEY_TAB,	KEY_Q,		KEY_W,		KEY_E,		/* 0x10 */
 	KEY_R,		KEY_T,		KEY_Y,		KEY_U,
@@ -34,7 +34,7 @@ static unsigned short x68kbd_keycode[0x80] = {
 
 	KEY_D,		KEY_F,		KEY_G,		KEY_H,		/* 0x20 */
 	KEY_J,		KEY_K,		KEY_L,		KEY_SEMICOLON,
-	KEY_APOSTROPHE,	KEY_GRAVE,	KEY_Z,		KEY_X,
+	KEY_APOSTROPHE,	KEY_BACKSLASH,	KEY_Z,		KEY_X,
 	KEY_C,		KEY_V,		KEY_B,		KEY_N,
 
 	KEY_M,		KEY_COMMA,	KEY_DOT,	KEY_SLASH,	/* 0x30*/
