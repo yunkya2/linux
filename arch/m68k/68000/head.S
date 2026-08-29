@@ -55,6 +55,11 @@ _ramstart:
 	.long	0
 _ramend:
 	.long	0
+#ifdef CONFIG_X68K
+.global x68000_boot_command_line
+x68000_boot_command_line:
+	.long	0
+#endif
 
 __HEAD
 
@@ -76,6 +81,8 @@ _start:
 #endif /* CONFIG_PILOT */
 
 #ifdef CONFIG_X68K
+	/* Human68k-style LASCIIZ command line pointer from the loader. */
+	movel	%a2, x68000_boot_command_line
 	subal	%a1, %a1
 	moveq	#0xffffff81, %d0
 	trap	#15				/* IOCS _B_SUPER */

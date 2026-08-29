@@ -29,6 +29,7 @@
 #include <linux/platform_data/simplefb.h>
 
 void __init x68000_sched_init(void);
+extern const char *x68000_boot_command_line;
 
 /* early IOCS console */
 
@@ -159,7 +160,10 @@ void __init config_BSP(char *command_line, int len)
     conswitchp = &x68k_iocs_con;
 #endif
 
-    strscpy(command_line, "init=/bin/sh", len);
+    if (x68000_boot_command_line)
+        strscpy(command_line, x68000_boot_command_line + 1, len);
+    else
+        command_line[0] = '\0';
 
     mach_sched_init = x68000_sched_init;
 }
