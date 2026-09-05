@@ -1422,6 +1422,13 @@ static void free_bprm(struct linux_binprm *bprm)
 	kfree(bprm);
 }
 
+void __noreturn bprm_execve_exit(struct linux_binprm *bprm, int status)
+{
+	free_bprm(bprm);
+	current->in_execve = 0;
+	do_exit((status & 0xff) << 8);
+}
+
 static struct linux_binprm *alloc_bprm(int fd, struct filename *filename, int flags)
 {
 	struct linux_binprm *bprm;

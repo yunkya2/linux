@@ -34,10 +34,40 @@ asmlinkage void process_int_hook(unsigned int pc, struct pt_regs *fp);
 asmlinkage void process_int_restore(unsigned int pc, struct pt_regs *fp);
 
 static int oldvec[256];
+static bool use_dos_irq_handlers;
+
+void x68k_dos_vectors_enter(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	WRITE_ONCE(use_dos_irq_handlers, true);
+	local_irq_restore(flags);
+}
+
+void x68k_dos_vectors_leave(void)
+{
+	unsigned long flags;
+
+	local_irq_save(flags);
+	WRITE_ONCE(use_dos_irq_handlers, false);
+	local_irq_restore(flags);
+}
 
 asmlinkage void process_int(unsigned int pc, struct pt_regs *fp)
 {
 	int vec = (pc >> 24) & 0xff;
+
+	if (READ_ONCE(use_dos_irq_handlers)) {
+		__asm__ __volatile__ (
+			"pea %%pc@(1f)\n\t"
+			"movew %%sr,-(%%a7)\n\t"
+			"jmp %0@\n\t"
+			"1:\n\t"
+		: : "a"(oldvec[vec]) : "memory");
+		return;
+	}
+
 	do_IRQ(vec - 64, fp);
 }
 
@@ -106,6 +136,7 @@ static unsigned int intc_mfp_irq_startup(struct irq_data *d)
 {
 	int v = d->irq + 64;
 	void *handler = (d->irq == 5) ? inthandler_x68k_hook : inthandler_x68k;
+
 	set_interrupt_vector(v, handler);
 	return 0;
 }

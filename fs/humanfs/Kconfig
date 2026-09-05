@@ -5,3 +5,13 @@ config HUMANFS
 	  Expose filesystems managed by the resident Human68k DOS through a
 	  virtual filesystem.  Mounting humanfs shows available drives as c,
 	  d, and so on at the filesystem root.
+
+config BINFMT_HUMAN
+	bool "Kernel support for Human68k .X binaries"
+	depends on HUMANFS && X68K && !MMU
+	default y
+	help
+	  Execute files ending in .X or .x whose first three bytes are
+	  48 55 00 through the resident Human68k DOS _EXEC service.  This
+	  handler is intended for no-MMU X68000 systems and executes files
+	  stored on a mounted humanfs filesystem.

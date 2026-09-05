@@ -85,6 +85,33 @@ static void x68k_iocscon_get_size(unsigned int *cols, unsigned int *rows)
 	*rows = work_rows < X68K_IOCS_MAX_ROWS ? work_rows + 1 : X68K_IOCS_ROWS;
 }
 
+void x68k_iocscon_sync_cursor(void)
+{
+	struct vc_data *vc;
+	unsigned int x, y;
+
+	console_lock();
+	if (!vc_cons_allocated(fg_console))
+		goto out;
+
+	vc = vc_cons[fg_console].d;
+	if (vc->vc_sw != &x68k_iocs_con)
+		goto out;
+
+	x = min_t(unsigned int,
+		x68k_iocscon_read_work(X68K_IOCS_WORK_CURSOR_X),
+		vc->vc_cols - 1);
+	y = min_t(unsigned int,
+		x68k_iocscon_read_work(X68K_IOCS_WORK_CURSOR_Y),
+		vc->vc_rows - 1);
+	vc->state.x = x;
+	vc->state.y = y;
+	vc->vc_pos = vc->vc_origin + y * vc->vc_size_row + (x << 1);
+	vc->vc_need_wrap = 0;
+out:
+	console_unlock();
+}
+
 static void x68k_iocscon_init(struct vc_data *vc, bool init)
 {
 	unsigned int cols, rows;

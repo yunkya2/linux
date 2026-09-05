@@ -125,6 +125,11 @@ extern const struct consw dummy_con;	/* dummy console buffer */
 extern const struct consw vga_con;	/* VGA text console */
 extern const struct consw newport_con;	/* SGI Newport console  */
 extern const struct consw x68k_iocs_con;	/* X68000 IOCS text console */
+#ifdef CONFIG_X68K_IOCS_CONSOLE
+void x68k_iocscon_sync_cursor(void);
+#else
+static inline void x68k_iocscon_sync_cursor(void) { }
+#endif
 
 struct screen_info;
 #ifdef CONFIG_VGA_CONSOLE

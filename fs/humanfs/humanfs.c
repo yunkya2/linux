@@ -13,7 +13,8 @@
 #include <linux/statfs.h>
 #include <linux/time.h>
 
-#define HUMANFS_MAGIC		0x68756d6e
+#include "humanfs.h"
+
 #define HUMANFS_PATH_MAX	96
 #define HUMANFS_IO_SIZE		4096
 
@@ -39,7 +40,7 @@ struct human_filbuf {
 	char name[23];
 } __packed __aligned(2);
 
-static DEFINE_MUTEX(humanfs_dos_lock);
+DEFINE_MUTEX(humanfs_dos_lock);
 
 static inline int human_dos_drvctrl(unsigned int drive)
 {
@@ -172,7 +173,7 @@ static inline int human_dos_rename(const char *old_path, const char *new_path)
 	return ret;
 }
 
-static int humanfs_error(int error)
+int humanfs_error(int error)
 {
 	switch (error) {
 	case -2: case -3: case -18:
@@ -240,6 +241,26 @@ static void humanfs_set_time(struct inode *inode, const struct human_filbuf *f)
 	inode_set_mtime_to_ts(inode, ts);
 	inode_set_ctime_to_ts(inode, ts);
 	inode_set_atime_to_ts(inode, ts);
+}
+
+static bool humanfs_executable_name(const char *path)
+{
+	size_t len = strlen(path);
+	char suffix;
+
+	if (len < 2 || path[len - 2] != '.')
+		return false;
+	suffix = path[len - 1] | 0x20;
+	return suffix == 'x' || suffix == 'r';
+}
+
+static umode_t humanfs_file_mode(const char *path, bool readonly)
+{
+	umode_t mode = S_IFREG | (readonly ? 0444 : 0644);
+
+	if (humanfs_executable_name(path))
+		mode |= 0111;
+	return mode;
 }
 
 static const struct inode_operations humanfs_dir_iops;
@@ -332,7 +353,7 @@ static struct dentry *humanfs_lookup(struct inode *dir, struct dentry *dentry,
 	}
 	inode = humanfs_new_inode(dir->i_sb, path,
 		(f.attr & HUMAN_ATTR_DIRECTORY ? S_IFDIR | 0755 :
-		 S_IFREG | (f.attr & HUMAN_ATTR_RDONLY ? 0444 : 0644)),
+		 humanfs_file_mode(path, f.attr & HUMAN_ATTR_RDONLY)),
 		f.size, &f);
 	if (IS_ERR(inode))
 		return ERR_CAST(inode);
@@ -517,7 +538,8 @@ static int humanfs_create(struct mnt_idmap *idmap, struct inode *dir,
 		kfree(path);
 		return humanfs_error(fd);
 	}
-	inode = humanfs_new_inode(dir->i_sb, path, S_IFREG | 0644, 0, NULL);
+	inode = humanfs_new_inode(dir->i_sb, path,
+				  humanfs_file_mode(path, false), 0, NULL);
 	if (IS_ERR(inode))
 		return PTR_ERR(inode);
 	d_instantiate(dentry, inode);
@@ -594,6 +616,11 @@ static int humanfs_rename(struct mnt_idmap *idmap,
 	if (ret < 0) {
 		kfree(new_path);
 		return humanfs_error(ret);
+	}
+	if (S_ISREG(d_inode(old_dentry)->i_mode)) {
+		d_inode(old_dentry)->i_mode &= ~0111;
+		if (humanfs_executable_name(new_path))
+			d_inode(old_dentry)->i_mode |= 0111;
 	}
 	d_inode(old_dentry)->i_private = new_path;
 	kfree(old_path);
