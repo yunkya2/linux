@@ -12,6 +12,7 @@
 #include <linux/module.h>
 
 #include <asm/io.h>
+#include <asm/machdep.h>
 
 #define X68K_KBD_IRQ		12
 #define X68K_KBD_STATUS		0xe8802b
@@ -62,6 +63,13 @@ static unsigned short x68kbd_keycode[0x80] = {
 };
 
 static struct input_dev *x68kbd_dev;
+
+void x68kbd_release_keys(void)
+{
+	if (x68kbd_dev)
+		input_reset_device(x68kbd_dev);
+}
+EXPORT_SYMBOL_GPL(x68kbd_release_keys);
 
 static irqreturn_t x68kbd_interrupt(int irq, void *dev_id)
 {

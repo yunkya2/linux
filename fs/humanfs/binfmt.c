@@ -13,6 +13,19 @@
 
 #include "humanfs.h"
 
+static void human_release_keys(void)
+{
+	/* Also support a modular keyboard driver without loading it on demand. */
+	typeof(&x68kbd_release_keys) release_keys;
+
+	release_keys = symbol_get(x68kbd_release_keys);
+
+	if (release_keys) {
+		release_keys();
+		symbol_put(x68kbd_release_keys);
+	}
+}
+
 static int human_dos_exec(const char *path,
 			  const struct human_dos_comline *command_line)
 {
@@ -107,9 +120,13 @@ static int load_human_binary(struct linux_binprm *bprm)
 		return ret;
 
 	mutex_lock(&humanfs_dos_lock);
+	/* Do not carry Linux input state into the Human68k program. */
+	human_release_keys();
 	x68k_dos_vectors_enter();
 	ret = human_dos_exec(inode->i_private, &command_line);
 	x68k_dos_vectors_leave();
+	/* Key releases handled by DOS were not seen by the Linux input core. */
+	human_release_keys();
 	x68k_iocscon_sync_cursor();
 	mutex_unlock(&humanfs_dos_lock);
 	if (ret < 0)
