@@ -49,14 +49,16 @@ unsigned long __init x68000_memory_end(const char *command_line)
         while (*end && *end != ' ')
             end++;
 
-        if (end - p > 4 && !strncmp(p, "mem=", 4)) {
+        if (end - p > 7 && !strncmp(p, "ramend=", 7)) {
             char *value_end;
 
-            value = memparse(p + 4, &value_end);
-            if (value_end == end && value > _ramstart)
-                memory_end = value;
+            value = memparse(p + 7, &value_end);
+            if (value_end == end && value > _ramstart) {
+                _ramend = value;
+                memory_end = _ramend;
+            }
             else
-                pr_warn("Ignoring invalid X68000 memory limit: %.*s\n",
+                pr_warn("Ignoring invalid X68000 RAM end address: %.*s\n",
                         (int)(end - p), p);
         }
         p = end;
@@ -65,12 +67,12 @@ unsigned long __init x68000_memory_end(const char *command_line)
     return memory_end;
 }
 
-static int __init x68000_mem_setup(char *arg)
+static int __init x68000_ramend_setup(char *arg)
 {
     /* Parsed by x68000_memory_end() before memblock initialization. */
     return 1;
 }
-__setup("mem=", x68000_mem_setup);
+__setup("ramend=", x68000_ramend_setup);
 
 /* early IOCS console */
 
