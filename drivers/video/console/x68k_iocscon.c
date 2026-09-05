@@ -218,7 +218,7 @@ static u8 x68k_iocscon_build_attr(struct vc_data *vc, u8 color,
 {
 	/* Map the Linux IBGR foreground to black, cyan, yellow or white. */
 	static const u8 color_map[] = {
-		0, 1, 1, 1, 2, 3, 2, 3,
+		0, 1, 2, 3, 2, 1, 2, 3,
 	};
 	u8 attr = color_map[color & 0x07] & X68K_IOCS_COLOR_MASK;
 
